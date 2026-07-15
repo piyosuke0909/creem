@@ -1,0 +1,18 @@
+{
+  "name": "creem",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "plugins/canva"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @creem/desktop",
+    "build": "npm run build --workspace @creem/desktop",
+    "test": "npm run test --workspace @creem/desktop",
+    "tauri": "npm run tauri --workspace @creem/desktop",
+    "canva:dev": "npm run dev --workspace @creem/canva",
+    "canva:build": "npm run build --workspace @creem/canva"
+  }
+}
+

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+.vite/
+.idea/
+.DS_Store
+*.log
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/icons/android/
+apps/desktop/src-tauri/icons/ios/
+apps/desktop/src-tauri/icons/icon.icns
+plugins/canva/.env
+plugins/canva/dist/
+*.tsbuildinfo

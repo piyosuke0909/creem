@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CREEM</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="mark">C</span>
+        <div><strong>CREEM</strong><small>Premiere Bridge</small></div>
+        <span id="connection" class="status">未接続</span>
+      </header>
+
+      <section id="pairing" class="card">
+        <label for="pairing-code">Creator Consoleの6桁コード</label>
+        <div class="pair-row">
+          <input id="pairing-code" inputmode="numeric" maxlength="6" placeholder="000000" />
+          <button id="pair-button">接続</button>
+        </div>
+        <p>コードはこのPremiereだけに保存され、CREEM以外へは送信されません。</p>
+      </section>
+
+      <section id="workspace" class="hidden">
+        <div class="project-line"><span>制作</span><strong id="project-name">—</strong></div>
+        <div id="empty" class="empty">
+          <div class="pulse"></div>
+          <strong>編集案を待っています</strong>
+          <span>Creator Barで指示すると、ここに実編集の確認が届きます。</span>
+        </div>
+        <article id="request" class="card hidden">
+          <div class="request-head"><span>適用前の確認</span><span id="risk" class="risk">安全なコピー</span></div>
+          <h2 id="plan-title"></h2>
+          <p id="plan-summary"></p>
+          <div id="asset-summary" class="asset-summary"></div>
+          <ul id="changes"></ul>
+          <p class="safe-note">元シーケンスは残し、CREEM Draftとして新しい編集可能なシーケンスを作ります。</p>
+          <button id="apply-button" class="primary">Premiereに適用</button>
+          <button id="decline-button" class="secondary">あとで確認</button>
+        </article>
+        <article id="result" class="result hidden"></article>
+      </section>
+    </main>
+    <script src="index.js"></script>
+  </body>
+</html>
