@@ -58,12 +58,23 @@ export function ConsoleScreen() {
     () => CREATION_STEPS.findIndex((step) => step.id === session?.currentStep),
     [session?.currentStep],
   );
+  const selectedProviderReady = useMemo(
+    () =>
+      providers.some(
+        (provider) =>
+          provider.id === session?.aiProvider &&
+          provider.installed &&
+          (provider.authenticated === true ||
+            (provider.id === "agy" && provider.authenticated === null)),
+      ),
+    [providers, session?.aiProvider],
+  );
 
   useEffect(() => {
-    if (session?.aiProvider && !showProviders) return;
-    const timer = window.setInterval(() => void refreshProviders(), 2_500);
+    if (selectedProviderReady && !showProviders) return;
+    const timer = window.setInterval(() => void refreshProviders(), 8_000);
     return () => window.clearInterval(timer);
-  }, [refreshProviders, session?.aiProvider, showProviders]);
+  }, [refreshProviders, selectedProviderReady, showProviders]);
 
   if (!session) return null;
 
@@ -150,7 +161,7 @@ export function ConsoleScreen() {
               onClick={() => setShowProviders((value) => !value)}
             >
               <Sparkles size={15} />
-              {session.aiProvider || "AIを接続"}
+              {selectedProviderReady ? session.aiProvider : "AIを接続"}
             </button>
             <button
               className="button button--ghost button--small"
@@ -173,7 +184,7 @@ export function ConsoleScreen() {
               </span>
             </div>
 
-            {showProviders || !session.aiProvider ? (
+            {showProviders || !selectedProviderReady ? (
               <ProviderPicker
                 providers={providers}
                 selected={session.aiProvider}

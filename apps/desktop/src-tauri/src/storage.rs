@@ -32,6 +32,7 @@ impl Store {
             } else {
                 "idea".into()
             };
+            session.ai_provider = None;
             session.messages.push(ChatMessage {
                 id: Uuid::new_v4().to_string(),
                 role: "assistant".into(),

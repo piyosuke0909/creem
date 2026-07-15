@@ -52,8 +52,8 @@ fn detect_provider(spec: &ProviderSpec) -> ProviderStatus {
     let path = executable.expect("checked above");
     let version = command_text(&path, &["--version"]);
     let authenticated = match spec.id {
-        "codex" => command_success(&path, &["login", "status"]),
-        "claude-code" => command_success(&path, &["auth", "status"]),
+        "codex" => command_auth_status(&path, &["login", "status"]),
+        "claude-code" => command_auth_status(&path, &["auth", "status"]),
         // AGY authenticates through the OS keyring on first launch and does not
         // currently expose a stable machine-readable auth-status command.
         "agy" => None,
@@ -122,7 +122,7 @@ pub async fn generate_plan(
     let prompt = build_prompt(session, instruction)?;
     let output = match provider {
         "codex" => {
-            tokio::process::Command::new(executable)
+            hidden_async_command(&executable)
                 .args([
                     "exec",
                     "--ephemeral",
@@ -135,7 +135,7 @@ pub async fn generate_plan(
                 .await?
         }
         "claude-code" => {
-            tokio::process::Command::new(executable)
+            hidden_async_command(&executable)
                 .args([
                     "-p",
                     &prompt,
@@ -148,7 +148,7 @@ pub async fn generate_plan(
                 .await?
         }
         "agy" => {
-            tokio::process::Command::new(executable)
+            hidden_async_command(&executable)
                 .args(["-p", &prompt, "--sandbox"])
                 .output()
                 .await?
@@ -157,6 +157,23 @@ pub async fn generate_plan(
     };
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        let lower = stderr.to_ascii_lowercase();
+        if lower.contains("not logged in") || lower.contains("not authenticated") {
+            return Err(anyhow!(
+                "{}へのログインが必要です。AI接続からログイン後、もう一度送信してください。",
+                spec.label
+            ));
+        }
+        if lower.contains("failed to connect")
+            || lower.contains("error sending request")
+            || lower.contains("os error 10013")
+        {
+            return Err(anyhow!(
+                "{}がネットワークへ接続できませんでした。通信またはファイアウォールを確認して、CREEMを再起動後にもう一度送信してください。{}",
+                spec.label,
+                compact_error(&stderr)
+            ));
+        }
         return Err(anyhow!(
             "{} から編集案を受け取れませんでした。{}",
             spec.label,
@@ -372,13 +389,30 @@ fn command_text(executable: &PathBuf, args: &[&str]) -> Option<String> {
     (!line.is_empty()).then_some(line)
 }
 
-fn command_success(executable: &PathBuf, args: &[&str]) -> Option<bool> {
-    command_output(executable, args, Duration::from_secs(3))
-        .map(|output| output.status.success())
+fn command_auth_status(executable: &PathBuf, args: &[&str]) -> Option<bool> {
+    let output = command_output(executable, args, Duration::from_secs(3))?;
+    if auth_output_says_logged_out(&output.stdout, &output.stderr) {
+        return Some(false);
+    }
+    Some(output.status.success())
+}
+
+fn auth_output_says_logged_out(stdout: &[u8], stderr: &[u8]) -> bool {
+    let stdout = String::from_utf8_lossy(stdout);
+    let stderr = String::from_utf8_lossy(stderr);
+    let text = format!("{stdout}\n{stderr}").to_ascii_lowercase();
+    let compact = text.split_whitespace().collect::<String>();
+    text.contains("not logged in")
+        || text.contains("not authenticated")
+        || text.contains("ログインしていません")
+        || compact.contains("\"loggedin\":false")
+        || compact.contains("\"logged_in\":false")
 }
 
 fn command_output(executable: &PathBuf, args: &[&str], timeout: Duration) -> Option<Output> {
-    let mut child = Command::new(executable)
+    let mut command = Command::new(executable);
+    configure_hidden_command(&mut command);
+    let mut child = command
         .args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -401,7 +435,28 @@ fn command_output(executable: &PathBuf, args: &[&str], timeout: Duration) -> Opt
 }
 
 fn compact_error(stderr: &str) -> String {
-    stderr.lines().take(3).collect::<Vec<_>>().join(" ")
+    let lines = stderr
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>();
+    let start = lines.len().saturating_sub(3);
+    lines[start..].join(" ")
+}
+
+fn hidden_async_command(executable: &PathBuf) -> tokio::process::Command {
+    let mut command = tokio::process::Command::new(executable);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    command
+}
+
+fn configure_hidden_command(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
 }
 
 #[cfg(test)]
@@ -423,5 +478,18 @@ mod tests {
         std::fs::write(&executable, b"test").unwrap();
         let output = format!("{}\n{}\n", directory.display(), executable.display());
         assert_eq!(first_existing_file(output.as_bytes()), Some(executable));
+    }
+
+    #[test]
+    fn recognizes_logged_out_provider_output_even_if_exit_status_is_unreliable() {
+        assert!(auth_output_says_logged_out(b"", b"Not logged in"));
+        assert!(auth_output_says_logged_out(
+            br#"{"loggedIn": false, "authMethod": "none"}"#,
+            b""
+        ));
+        assert!(!auth_output_says_logged_out(
+            b"Logged in using ChatGPT",
+            b""
+        ));
     }
 }

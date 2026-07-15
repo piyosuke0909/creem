@@ -47,11 +47,12 @@ export const useCreatorStore = create<CreatorState>((set, get) => ({
   initialize: async () => {
     set({ loading: true, error: undefined });
     try {
-      const [sessions, providers] = await Promise.all([
-        api.listSessions(),
-        api.detectProviders(),
-      ]);
-      set({ sessions, providers, loading: false });
+      const sessions = await api.listSessions();
+      set({ sessions, loading: false });
+      void api
+        .detectProviders()
+        .then((providers) => set({ providers }))
+        .catch((error) => set({ error: messageFrom(error) }));
     } catch (error) {
       set({ loading: false, error: messageFrom(error) });
     }

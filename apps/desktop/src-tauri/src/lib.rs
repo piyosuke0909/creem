@@ -56,8 +56,10 @@ fn get_session(store: State<'_, Store>, id: String) -> CommandResult<CreatorSess
 }
 
 #[tauri::command]
-fn detect_providers() -> Vec<ProviderStatus> {
-    provider::detect_providers()
+async fn detect_providers() -> Vec<ProviderStatus> {
+    tauri::async_runtime::spawn_blocking(provider::detect_providers)
+        .await
+        .unwrap_or_else(|_| Vec::new())
 }
 
 #[tauri::command]
