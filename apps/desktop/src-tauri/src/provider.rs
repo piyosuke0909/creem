@@ -445,19 +445,26 @@ fn compact_error(stderr: &str) -> String {
 }
 
 fn hidden_async_command(executable: &PathBuf) -> tokio::process::Command {
-    let mut command = tokio::process::Command::new(executable);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
-    command
-}
-
-fn configure_hidden_command(command: &mut Command) {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        let mut command = tokio::process::Command::new(executable);
         command.creation_flags(0x0800_0000);
+        return command;
+    }
+    #[cfg(not(windows))]
+    {
+        tokio::process::Command::new(executable)
     }
 }
+
+#[cfg(windows)]
+fn configure_hidden_command(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    command.creation_flags(0x0800_0000);
+}
+
+#[cfg(not(windows))]
+fn configure_hidden_command(_command: &mut Command) {}
 
 #[cfg(test)]
 mod tests {

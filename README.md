@@ -8,10 +8,29 @@ Phase 1では、CREEMホーム、プロジェクト専用Creator Console、常�
 
 開発版を起動します。
 
-```powershell
+```sh
 npm install
 npm run tauri -- dev
 ```
+
+## macOS（Apple Silicon / Intel）
+
+macOS 11以降を対象に、`.app`と`.dmg`を生成します。Xcode Command Line ToolsとRustが必要です。
+
+```sh
+xcode-select --install
+# https://rustup.rs の手順でRustをインストール
+npm install
+npm run tauri:dev:mac
+npm run tauri:build:mac
+```
+
+生成先は`apps/desktop/src-tauri/target/release/bundle/macos/`と
+`apps/desktop/src-tauri/target/release/bundle/dmg/`です。Apple SiliconとIntel Macは、
+それぞれのアーキテクチャのMacでビルドしてください。外部へ配布する場合は、Apple Developerの
+署名と公証を行ってください。
+
+## Windows
 
 Windowsセットアップを作成します。
 

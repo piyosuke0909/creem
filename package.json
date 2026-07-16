@@ -11,8 +11,9 @@
     "build": "npm run build --workspace @creem/desktop",
     "test": "npm run test --workspace @creem/desktop",
     "tauri": "npm run tauri --workspace @creem/desktop",
+    "tauri:dev:mac": "npm run tauri -- dev",
+    "tauri:build:mac": "npm run tauri -- build",
     "canva:dev": "npm run dev --workspace @creem/canva",
     "canva:build": "npm run build --workspace @creem/canva"
   }
 }
-
