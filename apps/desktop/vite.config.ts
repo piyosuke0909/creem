@@ -22,9 +22,8 @@ export default defineConfig({
     },
   },
   build: {
-    // Tauri 2 ships on WebView2. Keeping modern syntax also avoids Vite 8's
-    // deprecated esbuild down-level pass, while WebView2 remains fully capable
-    // of executing the generated bundle.
+    // Tauri's supported desktop webviews execute modern syntax, which also
+    // avoids Vite 8's deprecated esbuild down-level pass.
     target: "esnext",
     minify: "esbuild",
     cssMinify: true,

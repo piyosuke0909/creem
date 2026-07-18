@@ -302,7 +302,7 @@ fn show_creator_bar(app: tauri::AppHandle, session_id: String) -> CommandResult<
         window.show().map_err(friendly)?;
         window.set_focus().map_err(friendly)?;
     } else {
-        WebviewWindowBuilder::new(
+        let builder = WebviewWindowBuilder::new(
             &app,
             "creator-bar",
             WebviewUrl::App(format!("index.html?window=creator-bar&session={session_id}").into()),
@@ -313,10 +313,13 @@ fn show_creator_bar(app: tauri::AppHandle, session_id: String) -> CommandResult<
         .decorations(false)
         .resizable(true)
         .always_on_top(true)
-        .skip_taskbar(true)
-        .transparent(true)
-        .build()
-        .map_err(friendly)?;
+        .skip_taskbar(true);
+        // Tauri exposes transparent macOS webviews only through a private API.
+        // Keep the Creator Bar opaque on macOS so a signed release remains
+        // compatible with standard macOS distribution requirements.
+        #[cfg(not(target_os = "macos"))]
+        let builder = builder.transparent(true);
+        builder.build().map_err(friendly)?;
     }
     if let Some(main) = app.get_webview_window("main") {
         main.hide().map_err(friendly)?;
@@ -368,12 +371,19 @@ fn grant_permission(session: &mut CreatorSession, scope: &str, app: Option<&str>
 
 fn open_premiere() -> CommandResult<()> {
     if let Some(path) = find_premiere() {
+        #[cfg(target_os = "macos")]
+        std::process::Command::new("open")
+            .arg(path)
+            .spawn()
+            .map_err(friendly)?;
+        #[cfg(not(target_os = "macos"))]
         std::process::Command::new(path).spawn().map_err(friendly)?;
         return Ok(());
     }
     Err("Adobe Premiere Proが見つかりません。Premiere Pro 25.6以降をインストールしてから再試行してください。".into())
 }
 
+#[cfg(target_os = "windows")]
 fn find_premiere() -> Option<PathBuf> {
     let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from)?;
     let adobe = program_files.join("Adobe");
@@ -394,7 +404,77 @@ fn find_premiere() -> Option<PathBuf> {
     None
 }
 
+#[cfg(target_os = "macos")]
+fn find_premiere() -> Option<PathBuf> {
+    let mut applications = vec![PathBuf::from("/Applications")];
+    if let Some(home) = std::env::var_os("HOME") {
+        applications.push(PathBuf::from(home).join("Applications"));
+    }
+
+    for directory in applications {
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            if path.is_dir()
+                && path.extension().is_some_and(|extension| extension == "app")
+                && name
+                    .to_string_lossy()
+                    .starts_with("Adobe Premiere Pro")
+            {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn find_premiere() -> Option<PathBuf> {
+    None
+}
+
+#[cfg(target_os = "macos")]
+fn configure_macos_provider_path() {
+    let mut search_paths = Vec::new();
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        search_paths.extend([
+            home.join(".local/bin"),
+            home.join(".cargo/bin"),
+            home.join(".volta/bin"),
+            home.join(".bun/bin"),
+            home.join(".npm-global/bin"),
+            home.join(".local/share/mise/shims"),
+        ]);
+    }
+    search_paths.extend([
+        PathBuf::from("/opt/homebrew/bin"),
+        PathBuf::from("/usr/local/bin"),
+    ]);
+
+    let existing_paths = std::env::var_os("PATH")
+        .map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let mut paths = search_paths
+        .into_iter()
+        .filter(|path| path.is_dir() && !existing_paths.contains(path))
+        .collect::<Vec<_>>();
+    paths.extend(existing_paths);
+    if let Ok(path) = std::env::join_paths(paths) {
+        // Finder-launched apps do not read shell configuration files. Add common
+        // package-manager locations so Codex, Claude Code, and AGY are discoverable.
+        std::env::set_var("PATH", path);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn configure_macos_provider_path() {}
+
 pub fn run() {
+    configure_macos_provider_path();
     let shortcut_plugin = tauri_plugin_global_shortcut::Builder::new()
         .with_shortcut("CommandOrControl+Shift+Space")
         .expect("valid CREEM shortcut")
